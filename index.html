@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
-  <title>겨울방학 10분 영어 낭독 챌린지</title>
+  <title>겨울방학 10분 낭독 챌린지</title>
   <style>
     * { box-sizing: border-box; }
     body {
       margin: 0;
       padding: 20px 16px 40px;
       font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
-      background: #f4f7fb;
+      background: #f0f6fc;
       color: #1c2430;
     }
     .wrap { max-width: 480px; margin: 0 auto; }
@@ -23,7 +23,21 @@
     }
     h1 { font-size: 20px; margin: 0 0 6px; }
     .sub { font-size: 13px; color: #5b6676; margin: 0; }
-    .step-title { font-size: 14px; font-weight: 700; margin: 0 0 12px; color: #2b4c7e; }
+    .badge {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: #dbeafe;
+      color: #1d4ed8;
+    }
+    .badge.makeup {
+      background: #fef3c7;
+      color: #92400e;
+    }
+    .step-title { font-size: 14px; font-weight: 700; margin: 0 0 10px; color: #1e40af; }
     .labels {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -43,6 +57,16 @@
       border-color: #2563eb;
       background: #eff6ff;
       color: #1d4ed8;
+    }
+    select {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 12px;
+      border: 2px solid #dce3ee;
+      font-size: 14px;
+      font-weight: 600;
+      background: #fff;
+      color: #1c2430;
     }
     .timer {
       text-align: center;
@@ -77,33 +101,28 @@
     }
     .ok { color: #15803d; }
     .err { color: #b91c1c; }
-    .badge {
-      display: inline-block;
-      margin-top: 8px;
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 700;
-      background: #e0ecff;
-      color: #1d4ed8;
-    }
   </style>
 </head>
 <body>
   <div class="wrap">
     <div class="card">
-      <h1>겨울방학 10분 영어 낭독</h1>
-      <p class="sub" id="scheduleInfo"></p>
+      <h1>겨울방학 10분 낭독 챌린지</h1>
+      <p class="sub">2027.01.04 ~ 01.22 (평일 15일) · 최종 보강 마감 01.24(일) 밤 10시</p>
       <div class="badge" id="dayBadge"></div>
     </div>
 
     <div class="card">
-      <div class="step-title">1. 내 번호(닉네임)를 눌러주세요</div>
+      <div class="step-title">1. 내 번호를 눌러주세요 (1번~15번)</div>
       <div class="labels" id="labelGrid"></div>
     </div>
 
     <div class="card">
-      <div class="step-title">2. 10분 동안 영어 지문을 읽어요</div>
+      <div class="step-title">2. 제출할 미션 날짜 확인 (주말 보강 시 변경)</div>
+      <select id="missionDateSelect"></select>
+    </div>
+
+    <div class="card">
+      <div class="step-title">3. 10분 이상 영어책을 소리 내어 읽어요</div>
       <div class="timer" id="timerDisplay">10:00</div>
       <div class="hint" id="selectedHint">먼저 위에서 번호를 선택해 주세요.</div>
       <div class="btn-row">
@@ -118,13 +137,28 @@
 
   <script>
     const CONFIG = {
-      scriptUrl: 'https://script.google.com/macros/s/AKfycbzvyzRixTouadcvt8C3OSHeyzsKTiRXW4Vjvr3QQg0nk-D4eKleMn8kG3plaCQpbWxDGg/exec',
-      participants: ['1번', '2번', '3번', '4번', '5번', '6번'],
-      startDate: '2027-01-04',
-      totalDays: 15,
-      includeWeekends: true,
+      scriptUrl: 'https://google.com',
+      participants: Array.from({ length: 15 }, (_, i) => `${i + 1}번`),
+      missionDates: [
+        { date: '2027-01-04', label: '1일차 · 1월 4일(월)' },
+        { date: '2027-01-05', label: '2일차 · 1월 5일(화)' },
+        { date: '2027-01-06', label: '3일차 · 1월 6일(수)' },
+        { date: '2027-01-07', label: '4일차 · 1월 7일(목)' },
+        { date: '2027-01-08', label: '5일차 · 1월 8일(금)' },
+        { date: '2027-01-11', label: '6일차 · 1월 11일(월)' },
+        { date: '2027-01-12', label: '7일차 · 1월 12일(화)' },
+        { date: '2027-01-13', label: '8일차 · 1월 13일(수)' },
+        { date: '2027-01-14', label: '9일차 · 1월 14일(목)' },
+        { date: '2027-01-15', label: '10일차 · 1월 15일(금)' },
+        { date: '2027-01-18', label: '11일차 · 1월 18일(월)' },
+        { date: '2027-01-19', label: '12일차 · 1월 19일(화)' },
+        { date: '2027-01-20', label: '13일차 · 1월 20일(수)' },
+        { date: '2027-01-21', label: '14일차 · 1월 21일(목)' },
+        { date: '2027-01-22', label: '15일차 · 1월 22일(금)' }
+      ],
+      makeupDates: ['2027-01-09', '2027-01-10', '2027-01-16', '2027-01-17', '2027-01-23', '2027-01-24'],
       targetSeconds: 600,
-      autoStopAtTarget: true
+      autoStopAtTarget: false
     };
 
     let selectedLabel = '';
@@ -138,6 +172,8 @@
     let wakeLock = null;
 
     const labelGrid = document.getElementById('labelGrid');
+    const missionDateSelect = document.getElementById('missionDateSelect');
+    const dayBadge = document.getElementById('dayBadge');
     const timerDisplay = document.getElementById('timerDisplay');
     const selectedHint = document.getElementById('selectedHint');
     const recBtn = document.getElementById('recBtn');
@@ -145,23 +181,6 @@
     const sendBtn = document.getElementById('sendBtn');
     const preview = document.getElementById('preview');
     const statusMsg = document.getElementById('statusMsg');
-
-    function buildChallengeDates() {
-      const dates = [];
-      const [y, m, d] = CONFIG.startDate.split('-').map(Number);
-      const cur = new Date(y, m - 1, d);
-      while (dates.length < CONFIG.totalDays) {
-        const day = cur.getDay();
-        if (CONFIG.includeWeekends || (day !== 0 && day !== 6)) {
-          const yy = cur.getFullYear();
-          const mm = String(cur.getMonth() + 1).padStart(2, '0');
-          const dd = String(cur.getDate()).padStart(2, '0');
-          dates.push(`${yy}-${mm}-${dd}`);
-        }
-        cur.setDate(cur.getDate() + 1);
-      }
-      return dates;
-    }
 
     function getTodayString() {
       const now = new Date();
@@ -205,13 +224,28 @@
       } catch (_) {}
     }
 
-    const challengeDates = buildChallengeDates();
     const todayStr = getTodayString();
-    const dayIndex = challengeDates.indexOf(todayStr);
-    document.getElementById('scheduleInfo').textContent =
-      `${challengeDates[0]} ~ ${challengeDates[challengeDates.length - 1]} (${CONFIG.totalDays}일)`;
-    document.getElementById('dayBadge').textContent =
-      dayIndex >= 0 ? `오늘: ${dayIndex + 1}일차 (${todayStr})` : `오늘 날짜: ${todayStr}`;
+    CONFIG.missionDates.forEach((item) => {
+      const opt = document.createElement('option');
+      opt.value = item.date;
+      opt.textContent = item.label;
+      missionDateSelect.appendChild(opt);
+    });
+
+    const todayMission = CONFIG.missionDates.find((item) => item.date === todayStr);
+    if (todayMission) {
+      missionDateSelect.value = todayMission.date;
+      dayBadge.textContent = `오늘: ${todayMission.label}`;
+    } else if (CONFIG.makeupDates.includes(todayStr)) {
+      dayBadge.textContent = `주말 보강 기간 (${todayStr} · 일요일 밤 10시 마감)`;
+      dayBadge.classList.add('makeup');
+      const prevMissions = CONFIG.missionDates.filter((item) => item.date < todayStr);
+      if (prevMissions.length > 0) {
+        missionDateSelect.value = prevMissions[prevMissions.length - 1].date;
+      }
+    } else {
+      dayBadge.textContent = `오늘 날짜: ${todayStr} (챌린지 시작 전/후)`;
+    }
 
     CONFIG.participants.forEach((label) => {
       const btn = document.createElement('button');
@@ -240,10 +274,7 @@
 
       try {
         stream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            echoCancellation: true,
-            noiseSuppression: true
-          }
+          audio: { echoCancellation: true, noiseSuppression: true }
         });
         const chosen = pickMimeType();
         const options = chosen ? { mimeType: chosen, audioBitsPerSecond: 32000 } : { audioBitsPerSecond: 32000 };
@@ -264,46 +295,4 @@
           sendBtn.disabled = audioBlob.size === 0;
           recBtn.disabled = false;
           stopBtn.disabled = true;
-          statusMsg.textContent = `녹음 완료 (${formatMMSS(elapsedSeconds)}). 확인 후 제출하기를 눌러주세요.`;
-          statusMsg.className = 'status ok';
-        };
 
-        mediaRecorder.start();
-        await requestWakeLock();
-        recBtn.disabled = true;
-        stopBtn.disabled = false;
-        statusMsg.textContent = '녹음 중입니다. 화면을 켜둔 상태로 낭독을 진행해 주세요.';
-
-        timerId = setInterval(() => {
-          elapsedSeconds += 1;
-          const remain = CONFIG.targetSeconds - elapsedSeconds;
-          timerDisplay.textContent = remain >= 0 ? formatMMSS(remain) : `+${formatMMSS(-remain)}`;
-          if (CONFIG.autoStopAtTarget && elapsedSeconds >= CONFIG.targetSeconds) {
-            mediaRecorder.stop();
-          }
-        }, 1000);
-      } catch (err) {
-        statusMsg.textContent = '마이크 권한을 허용해야 녹음할 수 있어요.';
-        statusMsg.className = 'status err';
-      }
-    };
-
-    stopBtn.onclick = () => {
-      if (mediaRecorder && mediaRecorder.state === 'recording') {
-        mediaRecorder.stop();
-      }
-    };
-
-    function blobToBase64(blob) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          const result = String(reader.result || '');
-          resolve(result.split(',')[1] || '');
-        };
-        reader.onerror = reject;
-        reader.readAsDataURL(blob);
-      });
-    }
-
-    sendBtn.onclick = async () => {
