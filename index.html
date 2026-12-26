@@ -20,10 +20,11 @@
     select { width: 100%; padding: 11px; border-radius: 12px; border: 2px solid #dce3ee; font-size: 14px; font-weight: 600; background: #fff; }
     .timer { text-align: center; font-size: 44px; font-weight: 800; margin: 6px 0; font-variant-numeric: tabular-nums; }
     .hint { text-align: center; font-size: 13px; color: #5b6676; margin-bottom: 12px; }
-    .row { display: flex; gap: 10px; }
-    .btn { flex: 1; border: none; border-radius: 12px; padding: 14px 10px; font-size: 16px; font-weight: 700; cursor: pointer; }
-    .btn:disabled { opacity: 0.45; }
+    .row { display: flex; gap: 8px; }
+    .btn { flex: 1; border: none; border-radius: 12px; padding: 14px 8px; font-size: 15px; font-weight: 700; cursor: pointer; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .rec { background: #ef4444; color: #fff; }
+    .pause { background: #f59e0b; color: #fff; }
     .stop { background: #334155; color: #fff; }
     .send { background: #16a34a; color: #fff; width: 100%; margin-top: 10px; }
     audio { width: 100%; margin-top: 10px; }
@@ -44,7 +45,7 @@
       <div class="grid" id="grid"></div>
     </div>
     <div class="card">
-      <div class="title">2. 제출할 미션 날짜 확인 (주말 보강 시 변경)</div>
+      <div class="title">2. 제출할 미션 날짜 확인 (주말 보강 시 놓친 날짜 선택)</div>
       <select id="dateSel"></select>
     </div>
     <div class="card">
@@ -53,7 +54,8 @@
       <div class="hint" id="hint">먼저 위에서 번호를 선택해 주세요.</div>
       <div class="row">
         <button class="btn rec" id="recBtn" disabled>녹음 시작</button>
-        <button class="btn stop" id="stopBtn" disabled>정지</button>
+        <button class="btn pause" id="pauseBtn" disabled>일시정지</button>
+        <button class="btn stop" id="stopBtn" disabled>녹음 끝</button>
       </div>
       <audio id="audio" controls hidden></audio>
       <button class="btn send" id="sendBtn" disabled>제출하기</button>
@@ -80,6 +82,7 @@
     const timer = document.getElementById('timer');
     const hint = document.getElementById('hint');
     const recBtn = document.getElementById('recBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
     const stopBtn = document.getElementById('stopBtn');
     const sendBtn = document.getElementById('sendBtn');
     const audio = document.getElementById('audio');
@@ -88,6 +91,17 @@
     const now = new Date();
     const today = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
     const fmt = (s) => String(Math.floor(Math.max(0, s) / 60)).padStart(2, '0') + ':' + String(Math.max(0, s) % 60).padStart(2, '0');
+    const updateTimer = () => {
+      const left = TARGET - sec;
+      timer.textContent = left >= 0 ? fmt(left) : '+' + fmt(-left);
+    };
+    const startTick = () => {
+      clearInterval(tid);
+      tid = setInterval(() => {
+        sec += 1;
+        updateTimer();
+      }, 1000);
+    };
     DATES.forEach(([d, label]) => {
       const o = document.createElement('option');
       o.value = d;
@@ -117,11 +131,12 @@
         document.querySelectorAll('.num').forEach((el) => el.classList.remove('active'));
         b.classList.add('active');
         hint.textContent = label + ' 선택 완료! 녹음 시작을 눌러주세요.';
-        recBtn.disabled = false;
+        if (!recorder || recorder.state === 'inactive') recBtn.disabled = false;
       };
       grid.appendChild(b);
     }
     recBtn.onclick = async () => {
+      if (blob && !confirm('방금 녹음한 내용을 지우고 처음부터 다시 녹음할까요?')) return;
       msg.textContent = '';
       msg.className = 'msg';
       blob = null;
@@ -129,7 +144,7 @@
       sendBtn.disabled = true;
       chunks = [];
       sec = 0;
-      timer.textContent = fmt(TARGET);
+      updateTimer();
       try {
         stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         const types = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'];
@@ -146,26 +161,44 @@
           audio.hidden = false;
           sendBtn.disabled = blob.size === 0;
           recBtn.disabled = false;
+          pauseBtn.disabled = true;
+          pauseBtn.textContent = '일시정지';
           stopBtn.disabled = true;
-          msg.textContent = '녹음 완료 (' + fmt(sec) + '). 확인 후 제출하기를 눌러주세요.';
+          msg.textContent = '녹음 완료 (' + fmt(sec) + '). 들어본 뒤 제출하기를 눌러주세요.';
           msg.className = 'msg ok';
         };
         recorder.start();
         if ('wakeLock' in navigator) { try { lock = await navigator.wakeLock.request('screen'); } catch (_) {} }
         recBtn.disabled = true;
+        pauseBtn.disabled = false;
+        pauseBtn.textContent = '일시정지';
         stopBtn.disabled = false;
-        msg.textContent = '녹음 중입니다. 10분이 지나도 계속 녹음할 수 있어요.';
-        tid = setInterval(() => {
-          sec += 1;
-          const left = TARGET - sec;
-          timer.textContent = left >= 0 ? fmt(left) : '+' + fmt(-left);
-        }, 1000);
+        msg.textContent = '녹음 중입니다. 잠깐 쉴 때는 일시정지를 눌러주세요.';
+        startTick();
       } catch (e) {
         msg.textContent = '마이크 권한을 허용해야 녹음할 수 있어요.';
         msg.className = 'msg err';
       }
     };
-    stopBtn.onclick = () => { if (recorder && recorder.state === 'recording') recorder.stop(); };
+    pauseBtn.onclick = () => {
+      if (!recorder) return;
+      if (recorder.state === 'recording') {
+        recorder.pause();
+        clearInterval(tid);
+        pauseBtn.textContent = '이어서 녹음';
+        msg.textContent = '일시정지됨 (' + fmt(sec) + '). 이어서 녹음을 누르면 계속 녹음돼요.';
+      } else if (recorder.state === 'paused') {
+        recorder.resume();
+        pauseBtn.textContent = '일시정지';
+        msg.textContent = '다시 녹음 중입니다. 10분이 지나도 계속 녹음할 수 있어요.';
+        startTick();
+      }
+    };
+    stopBtn.onclick = () => {
+      if (recorder && (recorder.state === 'recording' || recorder.state === 'paused')) {
+        recorder.stop();
+      }
+    };
     sendBtn.onclick = () => {
       if (!picked || !blob) return;
       sendBtn.disabled = true;
@@ -179,24 +212,3 @@
           const base64 = s.slice(s.indexOf(',') + 1);
           const payload = {
             participantLabel: picked,
-            challengeDate: MAKEUP.includes(today) ? dateSel.value + '_보강' : dateSel.value,
-            durationText: Math.floor(sec / 60) + '분' + String(sec % 60).padStart(2, '0') + '초',
-            mimeType: mime,
-            audioBase64: base64
-          };
-          await fetch(SCRIPT_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) });
-          msg.textContent = '제출 완료! 오늘 낭독 기록이 저장되었습니다.';
-          msg.className = 'msg ok';
-        } catch (e) {
-          msg.textContent = '전송에 실패했어요. 다시 눌러주세요.';
-          msg.className = 'msg err';
-          sendBtn.disabled = false;
-        } finally {
-          recBtn.disabled = false;
-        }
-      };
-      reader.readAsDataURL(blob);
-    };
-  </script>
-</body>
-</html>
