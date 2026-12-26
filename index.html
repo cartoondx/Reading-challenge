@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>겨울방학 10분 영어 낭독 챌린지</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px 16px 40px;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      background: #f4f7fb;
+      color: #1c2430;
+    }
+    .wrap { max-width: 480px; margin: 0 auto; }
+    .card {
+      background: #fff;
+      border-radius: 18px;
+      padding: 18px;
+      margin-bottom: 14px;
+      box-shadow: 0 6px 20px rgba(24, 39, 75, 0.06);
+    }
+    h1 { font-size: 20px; margin: 0 0 6px; }
+    .sub { font-size: 13px; color: #5b6676; margin: 0; }
+    .step-title { font-size: 14px; font-weight: 700; margin: 0 0 12px; color: #2b4c7e; }
+    .labels {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .label-btn {
+      border: 2px solid #dce3ee;
+      background: #fff;
+      border-radius: 12px;
+      padding: 12px 6px;
+      font-size: 15px;
+      font-weight: 700;
+      color: #243040;
+      cursor: pointer;
+    }
+    .label-btn.active {
+      border-color: #2563eb;
+      background: #eff6ff;
+      color: #1d4ed8;
+    }
+    .timer {
+      text-align: center;
+      font-size: 46px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      margin: 8px 0 6px;
+      font-variant-numeric: tabular-nums;
+    }
+    .hint { text-align: center; font-size: 13px; color: #5b6676; margin-bottom: 14px; }
+    .btn-row { display: flex; gap: 10px; }
+    .btn {
+      flex: 1;
+      border: none;
+      border-radius: 14px;
+      padding: 15px 12px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-rec { background: #ef4444; color: #fff; }
+    .btn-stop { background: #334155; color: #fff; }
+    .btn-send { background: #16a34a; color: #fff; width: 100%; margin-top: 12px; }
+    audio { width: 100%; margin-top: 12px; }
+    .status {
+      margin-top: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      text-align: center;
+      min-height: 20px;
+    }
+    .ok { color: #15803d; }
+    .err { color: #b91c1c; }
+    .badge {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: #e0ecff;
+      color: #1d4ed8;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>겨울방학 10분 영어 낭독</h1>
+      <p class="sub" id="scheduleInfo"></p>
+      <div class="badge" id="dayBadge"></div>
+    </div>
+
+    <div class="card">
+      <div class="step-title">1. 내 번호(닉네임)를 눌러주세요</div>
+      <div class="labels" id="labelGrid"></div>
+    </div>
+
+    <div class="card">
+      <div class="step-title">2. 10분 동안 영어 지문을 읽어요</div>
+      <div class="timer" id="timerDisplay">10:00</div>
+      <div class="hint" id="selectedHint">먼저 위에서 번호를 선택해 주세요.</div>
+      <div class="btn-row">
+        <button class="btn btn-rec" id="recBtn" disabled>녹음 시작</button>
+        <button class="btn btn-stop" id="stopBtn" disabled>정지</button>
+      </div>
+      <audio id="preview" controls hidden></audio>
+      <button class="btn btn-send" id="sendBtn" disabled>제출하기</button>
+      <div class="status" id="statusMsg"></div>
+    </div>
+  </div>
+
+  <script>
+    const CONFIG = {
+      scriptUrl: 'https://script.google.com/macros/s/AKfycbzvyzRixTouadcvt8C3OSHeyzsKTiRXW4Vjvr3QQg0nk-D4eKleMn8kG3plaCQpbWxDGg/exec',
+      participants: ['1번', '2번', '3번', '4번', '5번', '6번'],
+      startDate: '2027-01-04',
+      totalDays: 15,
+      includeWeekends: true,
+      targetSeconds: 600,
+      autoStopAtTarget: true
+    };
+
+    let selectedLabel = '';
+    let mediaRecorder = null;
+    let stream = null;
+    let chunks = [];
+    let audioBlob = null;
+    let recordedMime = 'audio/webm';
+    let elapsedSeconds = 0;
+    let timerId = null;
+    let wakeLock = null;
+
+    const labelGrid = document.getElementById('labelGrid');
+    const timerDisplay = document.getElementById('timerDisplay');
+    const selectedHint = document.getElementById('selectedHint');
+    const recBtn = document.getElementById('recBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const sendBtn = document.getElementById('sendBtn');
+    const preview = document.getElementById('preview');
+    const statusMsg = document.getElementById('statusMsg');
+
+    function buildChallengeDates() {
+      const dates = [];
+      const [y, m, d] = CONFIG.startDate.split('-').map(Number);
+      const cur = new Date(y, m - 1, d);
+      while (dates.length < CONFIG.totalDays) {
+        const day = cur.getDay();
+        if (CONFIG.includeWeekends || (day !== 0 && day !== 6)) {
+          const yy = cur.getFullYear();
+          const mm = String(cur.getMonth() + 1).padStart(2, '0');
+          const dd = String(cur.getDate()).padStart(2, '0');
+          dates.push(`${yy}-${mm}-${dd}`);
+        }
+        cur.setDate(cur.getDate() + 1);
+      }
+      return dates;
+    }
+
+    function getTodayString() {
+      const now = new Date();
+      const yy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const dd = String(now.getDate()).padStart(2, '0');
+      return `${yy}-${mm}-${dd}`;
+    }
+
+    function formatMMSS(sec) {
+      const s = Math.max(0, sec);
+      const m = String(Math.floor(s / 60)).padStart(2, '0');
+      const r = String(s % 60).padStart(2, '0');
+      return `${m}:${r}`;
+    }
+
+    function pickMimeType() {
+      const candidates = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'];
+      for (const type of candidates) {
+        if (window.MediaRecorder && MediaRecorder.isTypeSupported(type)) {
+          return type;
+        }
+      }
+      return '';
+    }
+
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator) {
+          wakeLock = await navigator.wakeLock.request('screen');
+        }
+      } catch (_) {}
+    }
+
+    async function releaseWakeLock() {
+      try {
+        if (wakeLock) {
+          await wakeLock.release();
+          wakeLock = null;
+        }
+      } catch (_) {}
+    }
+
+    const challengeDates = buildChallengeDates();
+    const todayStr = getTodayString();
+    const dayIndex = challengeDates.indexOf(todayStr);
+    document.getElementById('scheduleInfo').textContent =
+      `${challengeDates[0]} ~ ${challengeDates[challengeDates.length - 1]} (${CONFIG.totalDays}일)`;
+    document.getElementById('dayBadge').textContent =
+      dayIndex >= 0 ? `오늘: ${dayIndex + 1}일차 (${todayStr})` : `오늘 날짜: ${todayStr}`;
+
+    CONFIG.participants.forEach((label) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'label-btn';
+      btn.textContent = label;
+      btn.onclick = () => {
+        selectedLabel = label;
+        document.querySelectorAll('.label-btn').forEach((el) => el.classList.remove('active'));
+        btn.classList.add('active');
+        selectedHint.textContent = `${label} 선택 완료! 녹음 시작을 눌러주세요.`;
+        recBtn.disabled = false;
+      };
+      labelGrid.appendChild(btn);
+    });
+
+    recBtn.onclick = async () => {
+      statusMsg.textContent = '';
+      statusMsg.className = 'status';
+      audioBlob = null;
+      preview.hidden = true;
+      sendBtn.disabled = true;
+      chunks = [];
+      elapsedSeconds = 0;
+      timerDisplay.textContent = formatMMSS(CONFIG.targetSeconds);
+
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true
+          }
+        });
+        const chosen = pickMimeType();
+        const options = chosen ? { mimeType: chosen, audioBitsPerSecond: 32000 } : { audioBitsPerSecond: 32000 };
+        mediaRecorder = new MediaRecorder(stream, options);
+        recordedMime = mediaRecorder.mimeType || chosen || 'audio/webm';
+
+        mediaRecorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) chunks.push(e.data);
+        };
+
+        mediaRecorder.onstop = async () => {
+          clearInterval(timerId);
+          await releaseWakeLock();
+          if (stream) stream.getTracks().forEach((t) => t.stop());
+          audioBlob = new Blob(chunks, { type: recordedMime });
+          preview.src = URL.createObjectURL(audioBlob);
+          preview.hidden = false;
+          sendBtn.disabled = audioBlob.size === 0;
+          recBtn.disabled = false;
+          stopBtn.disabled = true;
+          statusMsg.textContent = `녹음 완료 (${formatMMSS(elapsedSeconds)}). 확인 후 제출하기를 눌러주세요.`;
+          statusMsg.className = 'status ok';
+        };
+
+        mediaRecorder.start();
+        await requestWakeLock();
+        recBtn.disabled = true;
+        stopBtn.disabled = false;
+        statusMsg.textContent = '녹음 중입니다. 화면을 켜둔 상태로 낭독을 진행해 주세요.';
+
+        timerId = setInterval(() => {
+          elapsedSeconds += 1;
+          const remain = CONFIG.targetSeconds - elapsedSeconds;
+          timerDisplay.textContent = remain >= 0 ? formatMMSS(remain) : `+${formatMMSS(-remain)}`;
+          if (CONFIG.autoStopAtTarget && elapsedSeconds >= CONFIG.targetSeconds) {
+            mediaRecorder.stop();
+          }
+        }, 1000);
+      } catch (err) {
+        statusMsg.textContent = '마이크 권한을 허용해야 녹음할 수 있어요.';
+        statusMsg.className = 'status err';
+      }
+    };
+
+    stopBtn.onclick = () => {
+      if (mediaRecorder && mediaRecorder.state === 'recording') {
+        mediaRecorder.stop();
+      }
+    };
+
+    function blobToBase64(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const result = String(reader.result || '');
+          resolve(result.split(',')[1] || '');
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    sendBtn.onclick = async () => {
